@@ -355,7 +355,8 @@ class CarMaintenanceController extends Controller
             'sizes' => self::PRINT_SIZES,
             'business' => $business,
             'location' => $location,
-            'logo' => $business && $business->logo ? asset('uploads/business_logos/'.$business->logo) : null,
+            // receipts and service cards always carry the Dadi's One Stop logo
+            'logo' => asset('img/brand/dadis-one-stop-logo.png'),
             'explicitSize' => $request->filled('size'),
             'shared' => $shared,
         ]);

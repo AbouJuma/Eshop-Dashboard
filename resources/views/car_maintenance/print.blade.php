@@ -99,7 +99,8 @@
         /* ---------- next service card ---------- */
         .card-head { display: flex; align-items: center; justify-content: space-between; gap: 2mm; border-bottom: 1.5px solid var(--ink); padding-bottom: 1.2mm; }
         .card-head .biz { font-size: 1.05em; }
-        .card-head .logo { max-height: 8mm; max-width: 22mm; }
+        .card-head .logo { max-height: 11mm; max-width: 30mm; }
+        .size-58mm .card-head .logo { max-height: 9mm; max-width: 24mm; }
         .due { text-align: center; margin: 1.6mm 0; }
         .due .lbl { font-size: .8em; font-weight: 800; letter-spacing: .14em; }
         .due .km { font-size: 2.3em; font-weight: 900; line-height: 1.05; letter-spacing: -.01em; }
@@ -158,7 +159,7 @@
                 <div class="biz upper">{{ $businessName }}</div>
                 @if($phone)<div class="muted">☎ {{ $phone }}</div>@endif
             </div>
-            @if($logo && $size !== '58mm')<img class="logo" src="{{ $logo }}" alt="">@endif
+            @if($logo)<img class="logo" src="{{ $logo }}" alt="">@endif
         </div>
 
         <div class="due">
