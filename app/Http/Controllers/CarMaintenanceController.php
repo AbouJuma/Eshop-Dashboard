@@ -111,31 +111,12 @@ class CarMaintenanceController extends Controller
             // Verify ownership
             Car::where('business_id', $business_id)->findOrFail($car_id);
         } else {
-            // Check if plate number already exists for this business
-            $clean_plate = strtoupper(trim($request->input('car_plate_number')));
-            $existing_car = Car::where('business_id', $business_id)
-                ->where('car_plate_number', $clean_plate)
-                ->first();
-
-            if ($existing_car) {
-                return redirect()->back()
-                    ->withInput()
-                    ->withErrors(['car_plate_number' => 'A vehicle with plate number "' . $clean_plate . '" already exists. Please select "Existing Vehicle" option instead.']);
-            }
-
-            // Check if chassis number already exists for this business (if provided)
-            $clean_chassis = null;
-            if ($request->filled('car_chassis_number')) {
-                $clean_chassis = strtoupper(trim($request->input('car_chassis_number')));
-                $existing_chassis = Car::where('business_id', $business_id)
-                    ->where('car_chassis_number', $clean_chassis)
-                    ->first();
-
-                if ($existing_chassis) {
-                    return redirect()->back()
-                        ->withInput()
-                        ->withErrors(['car_chassis_number' => 'A vehicle with chassis number "' . $clean_chassis . '" already exists.']);
-                }
+            // same plate, chassis or owner phone as a car already saved: not saved twice
+            $clean_plate = \App\Services\CarDuplicates::cleanPlate($request->input('car_plate_number'));
+            $clean_chassis = $request->filled('car_chassis_number') ? strtoupper(trim($request->input('car_chassis_number'))) : null;
+            $duplicates = \App\Services\CarDuplicates::check((int) $business_id, $clean_plate, $clean_chassis, $request->input('owner_phone'));
+            if ($duplicates) {
+                return redirect()->back()->withInput()->withErrors($duplicates);
             }
 
             // Create new Car
@@ -159,6 +140,9 @@ class CarMaintenanceController extends Controller
             'car_id' => $car_id,
             'created_by' => auth()->id(),
         ] + CarMaintenance::serviceData($request));
+
+        // thank-you SMS (next service / km, app link) goes by itself once the page has been sent
+        \App\Services\ServiceThankYou::sendAfterSave($record->load('car'));
 
         return redirect()->route('car-maintenance.index')
             ->with('status', [

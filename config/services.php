@@ -41,6 +41,12 @@ return [
     'app_links' => [
         'android' => env('APP_ANDROID_URL', 'https://play.google.com/store/apps/details?id=com.dads.garage'),
         'ios' => env('APP_IOS_URL', 'https://apps.apple.com/tz/app/d-world-tanzania/id6499099643'),
+        // page with the QR code and both store buttons; the link put in the thank-you SMS
+        'download' => env('APP_DOWNLOAD_URL', 'https://apis.dadisonestop.com/app-download'),
+    ],
+    // thank-you SMS sent by itself when a service is saved
+    'thank_you' => [
+        'auto' => env('SERVICE_THANK_YOU_AUTO', true),
     ],
 
     // In-app video calls: optional TURN relay for networks where phones cannot connect directly

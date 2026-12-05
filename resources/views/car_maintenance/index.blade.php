@@ -720,8 +720,8 @@
                 <p class="text-muted" style="margin-bottom:6px">To: <strong id="thankYouPhone"></strong></p>
                 <div id="thankYouSent" class="alert alert-info" style="display:none;padding:8px 12px"></div>
                 <div id="thankYouNoPhone" class="alert alert-warning" style="display:none;padding:8px 12px">This car has no owner phone number. Edit the car and add it first.</div>
-                <textarea name="message" id="thankYouMessage" class="form-control" rows="9" maxlength="{{ \App\Services\ServiceThankYou::MAX_LENGTH }}"></textarea>
-                <small class="text-muted"><span id="thankYouCount">0</span> characters · about <span id="thankYouParts">1</span> SMS</small>
+                <textarea name="message" id="thankYouMessage" class="form-control" rows="4" maxlength="{{ \App\Services\ServiceThankYou::MAX_LENGTH }}"></textarea>
+                <small class="text-muted"><span id="thankYouCount">0</span>/{{ \App\Services\ServiceThankYou::MAX_LENGTH }} characters · one SMS. Plain letters only (no emoji). Sent by itself when a service is saved.</small>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-default" data-dismiss="modal">Cancel</button>
@@ -739,7 +739,7 @@ $(document).ready(function() {
     function thankYouCount() {
         var n = $('#thankYouMessage').val().length;
         $('#thankYouCount').text(n);
-        $('#thankYouParts').text(n <= 160 ? 1 : Math.ceil(n / 153));
+        $('#thankYouCount').closest('small').toggleClass('text-danger', n > {{ \App\Services\ServiceThankYou::MAX_LENGTH }});
     }
     $(document).on('click', '.btn-thank-you', function() {
         var b = $(this);

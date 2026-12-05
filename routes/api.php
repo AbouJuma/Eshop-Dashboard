@@ -95,6 +95,7 @@ Route::get('business-info', function () {
         'currency' => 'TZS',
         'android_url' => config('services.app_links.android'),
         'ios_url' => config('services.app_links.ios'),
+        'download_url' => config('services.app_links.download'),
     ]]);
 });
 

@@ -88,18 +88,12 @@ class CarMaintenanceAdminController extends Controller
         if ($isExisting) {
             $carId = Car::where('business_id', $businessId)->findOrFail($request->car_id)->id;
         } else {
-            $plate = strtoupper(trim($request->car_plate_number));
-            if (Car::where('business_id', $businessId)->where('car_plate_number', $plate)->exists()) {
-                throw ValidationException::withMessages([
-                    'car_plate_number' => 'A vehicle with plate number "'.$plate.'" already exists. Select it as an existing vehicle instead.',
-                ]);
-            }
-
+            $plate = \App\Services\CarDuplicates::cleanPlate($request->car_plate_number);
             $chassis = $request->filled('car_chassis_number') ? strtoupper(trim($request->car_chassis_number)) : null;
-            if ($chassis && Car::where('business_id', $businessId)->where('car_chassis_number', $chassis)->exists()) {
-                throw ValidationException::withMessages([
-                    'car_chassis_number' => 'A vehicle with chassis number "'.$chassis.'" already exists.',
-                ]);
+            // same plate, chassis or owner phone as a car already saved: not saved twice
+            $duplicates = \App\Services\CarDuplicates::check($businessId, $plate, $chassis, $request->owner_phone);
+            if ($duplicates) {
+                throw ValidationException::withMessages($duplicates);
             }
 
             $carId = Car::create([
@@ -116,6 +110,10 @@ class CarMaintenanceAdminController extends Controller
         }
 
         $record = CarMaintenance::create(['business_id' => $businessId, 'car_id' => $carId, 'created_by' => $request->user()->id] + $this->serviceData($request));
+
+        // thank-you SMS (next service / km, app link) goes by itself once the reply has been sent
+        // (an offline-made record arrives once thanks to its Idempotency-Key, so it is thanked once)
+        \App\Services\ServiceThankYou::sendAfterSave($record->load('car'));
 
         return response()->json([
             'success' => true,
