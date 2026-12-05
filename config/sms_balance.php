@@ -36,7 +36,7 @@ return [
     'beem_api' => [
         'balance_check_endpoint' => 'https://apisms.beem.africa/public/v1/vendors/balance',
         'use_real_balance' => true, // Enable real balance checking
-        'api_key' => '48a8c40076933db5',
-        'secret_key' => 'ZjE4NjQxMzBhODIwMmQzNjZjMWE5YjJmODY3YzEyZmM0NzliODI1NDE3Y2U0NjAzYmUyOWE3NWU4ODcxYzVkYg==',
+        'api_key' => env('BEEM_API_KEY'),
+        'secret_key' => env('BEEM_SECRET_KEY'),
     ],
 ];

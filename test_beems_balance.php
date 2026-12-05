@@ -1,8 +1,10 @@
 <?php
 
 // Test the correct Beems Balance API endpoint you provided
-$username = '48a8c40076933db5';
-$password = 'ZjE4NjQxMzBhODIwMmQzNjZjMWE5YjJmODY3YzEyZmM0NzliODI1NDE3Y2U0NjAzYmUyOWE3NWU4ODcxYzVkYg==';
+require __DIR__.'/vendor/autoload.php';
+Dotenv\Dotenv::createImmutable(__DIR__)->safeLoad();
+$username = $_ENV['BEEM_API_KEY'] ?? '';
+$password = $_ENV['BEEM_SECRET_KEY'] ?? '';
 $Url = 'https://apisms.beem.africa/public/v1/vendors/balance';
 
 echo "Testing Beems Balance API with OneMile credentials:\n";

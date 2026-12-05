@@ -31,6 +31,12 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    // Beem SMS (booking/order alerts to staff, OTP codes). Keys live in .env only.
+    'beem' => [
+        'api_key' => env('BEEM_API_KEY'),
+        'secret_key' => env('BEEM_SECRET_KEY'),
+    ],
+
     // In-app video calls: optional TURN relay for networks where phones cannot connect directly
     // (comma-separated urls, e.g. "turn:global.relay.metered.ca:80,turn:global.relay.metered.ca:443?transport=tcp")
     'webrtc' => [

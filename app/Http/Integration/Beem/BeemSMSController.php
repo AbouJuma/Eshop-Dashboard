@@ -10,8 +10,8 @@ class BeemSMSController
     static function send($phone, $message, $client_id)
     {
         // Use OneMile credentials (same as booking/order SMS)
-        $api_key = '48a8c40076933db5';
-        $secret_key = 'ZjE4NjQxMzBhODIwMmQzNjZjMWE5YjJmODY3YzEyZmM0NzliODI1NDE3Y2U0NjAzYmUyOWE3NWU4ODcxYzVkYg==';
+        $api_key = config('services.beem.api_key');
+        $secret_key = config('services.beem.secret_key');
 
         $postData = array(
             'source_addr' => 'OneMile',

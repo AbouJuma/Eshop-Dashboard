@@ -60,8 +60,8 @@ class OTP extends Model
             $message = 'Your OTP is ' . $this->otp;
             
             // Use the provided SMS integration code
-            $api_key = '48a8c40076933db5';
-            $secret_key = 'ZjE4NjQxMzBhODIwMmQzNjZjMWE5YjJmODY3YzEyZmM0NzliODI1NDE3Y2U0NjAzYmUyOWE3NWU4ODcxYzVkYg==';
+            $api_key = config('services.beem.api_key');
+            $secret_key = config('services.beem.secret_key');
             
             $postData = array(
                 'source_addr' => 'OneMile',
@@ -84,7 +84,7 @@ class OTP extends Model
                 CURLOPT_POST => true,
                 CURLOPT_RETURNTRANSFER => true,
                 CURLOPT_HTTPHEADER => array(
-                    'Authorization:Basic ' . base64_encode("48a8c40076933db5:ZjE4NjQxMzBhODIwMmQzNjZjMWE5YjJmODY3YzEyZmM0NzliODI1NDE3Y2U0NjAzYmUyOWE3NWU4ODcxYzVkYg=="),
+                    'Authorization:Basic ' . base64_encode("$api_key:$secret_key"),
                     'Content-Type: application/json'
                 ),
                 CURLOPT_POSTFIELDS => json_encode($postData)
