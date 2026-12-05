@@ -40,6 +40,7 @@ class Kernel extends HttpKernel
         'api' => [
             'throttle:api',
             \Illuminate\Routing\Middleware\SubstituteBindings::class,
+            \App\Http\Middleware\IdempotentRequests::class, // offline changes from the app are done once
         ],
     ];
 

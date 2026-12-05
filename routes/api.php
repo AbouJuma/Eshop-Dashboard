@@ -76,6 +76,11 @@ Route::middleware('api')->group(function(){
 
 
 
+// the mobile app checks this to know it is online (it works offline and syncs when back)
+Route::get('ping', function () {
+    return response()->json(['ok' => true, 'time' => now()->toIso8601String()]);
+});
+
 Route::post('auth', [\App\Http\Controllers\PassportAuthController::class, 'authenticate']);
 Route::post('login', [\App\Http\Controllers\PassportAuthController::class, 'login']);
 

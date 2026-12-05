@@ -55,6 +55,21 @@ class OrderAdminController extends Controller
 
         $order = Order::findOrFail($id);
 
+        // a change made offline says what the status was when the admin decided; if someone
+        // changed it since, don't overwrite their decision
+        if ($request->filled('if_status') && ($order->status ?? 'pending') !== $request->if_status) {
+            $order->load(['client', 'address', 'eshops'])->loadCount('eshops');
+            if (($order->status ?? 'pending') === $request->status) {
+                return response()->json(['success' => true, 'message' => 'Order status updated successfully', 'data' => $this->detail($order)]);
+            }
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Someone else changed this order to "'.($order->status ?? 'pending').'" meanwhile, so your change was not applied.',
+                'data' => $this->detail($order),
+            ], 409);
+        }
+
         if (in_array($order->status, DWorldStatusService::FINAL_STATUSES)) {
             return response()->json(['success' => false, 'message' => 'This order can no longer be updated'], 422);
         }

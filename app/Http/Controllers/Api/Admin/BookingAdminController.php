@@ -60,6 +60,21 @@ class BookingAdminController extends Controller
 
         $booking = Booking::findOrFail($id);
 
+        // a change made offline says what the status was when the admin decided; if someone
+        // changed it since, don't overwrite their decision
+        if ($request->filled('if_status') && ($booking->status ?? 'pending') !== $request->if_status) {
+            if (($booking->status ?? 'pending') === $request->status) {
+                return $this->respondWithDetail($booking, 'Booking status updated successfully');
+            }
+            $booking->load(['client', 'address', 'bookingSubServices.subService'])->loadCount('bookingSubServices');
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Someone else changed this booking to "'.($booking->status ?? 'pending').'" meanwhile, so your change was not applied.',
+                'data' => $this->detail($booking),
+            ], 409);
+        }
+
         if (in_array($booking->status, DWorldStatusService::FINAL_STATUSES)) {
             return response()->json(['success' => false, 'message' => 'This booking can no longer be updated'], 422);
         }
