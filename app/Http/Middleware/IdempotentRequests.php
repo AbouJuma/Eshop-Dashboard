@@ -23,7 +23,9 @@ class IdempotentRequests
     public function handle(Request $request, Closure $next)
     {
         $key = trim((string) $request->header(self::HEADER));
-        if ($key === '' || $request->isMethodSafe() || strlen($key) > 100 || ! $this->ready()) {
+        // sign-in replies carry tokens: never stored (signing in twice is harmless anyway)
+        $signIn = $request->is('api/login', 'api/otp', 'api/verify*', 'api/register*', 'api/admin/login', 'api/*/login', 'api/*token*');
+        if ($key === '' || $signIn || $request->isMethodSafe() || strlen($key) > 100 || ! $this->ready()) {
             return $next($request);
         }
 
@@ -49,7 +51,8 @@ class IdempotentRequests
         }
 
         $status = $response->getStatusCode();
-        if ($status >= 500 || $status === 429 || $status === 401) {
+        $hasToken = str_contains((string) $response->getContent(), '"token"');
+        if ($status >= 500 || $status === 429 || $status === 401 || $hasToken) {
             $this->forget($hash); // not done: let the app try again later
         } else {
             DB::table('api_idempotency_keys')->where('key_hash', $hash)->update([
