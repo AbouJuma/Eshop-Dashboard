@@ -245,6 +245,17 @@ class CarMaintenanceController extends Controller
      * @param  int  $id
      * @return \Illuminate\Http\Response
      */
+    /** "Thank you" SMS to the car owner (next service or mileage, app download links). */
+    public function thankYou(Request $request, $id)
+    {
+        $request->validate(['message' => 'nullable|string|max:'.\App\Services\ServiceThankYou::MAX_LENGTH]);
+        $business_id = $request->session()->get('business.id');
+        $record = CarMaintenance::with('car')->where('business_id', $business_id)->findOrFail($id);
+        [$ok, $message] = \App\Services\ServiceThankYou::send($record, $request->input('message'));
+
+        return redirect()->back()->with('status', ['success' => $ok ? 1 : 0, 'msg' => $message]);
+    }
+
     public function destroy($id)
     {
         $business_id = request()->session()->get('business.id');

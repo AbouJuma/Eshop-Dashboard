@@ -36,6 +36,7 @@ class CarMaintenance extends Model
     protected $casts = [
         'service_date' => 'date',
         'next_service_date' => 'date',
+        'thanked_at' => 'datetime',
         'cost' => 'decimal:2',
         'serviced_kilometer' => 'integer',
         'next_service_kilometer' => 'integer'

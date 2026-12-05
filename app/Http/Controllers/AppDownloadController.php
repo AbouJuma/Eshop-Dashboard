@@ -49,8 +49,8 @@ class AppDownloadController extends Controller
      */
     public function index(Request $request)
     {
-        $iosUrl = $this->iosUrl;
-        $androidUrl = $this->androidUrl;
+        $iosUrl = config('services.app_links.ios', $this->iosUrl);
+        $androidUrl = config('services.app_links.android', $this->androidUrl);
         $downloadPageUrl = $this->getAppDownloadUrl($request);
 
         // Generate base64 QR code image targeting this landing page URL
@@ -65,8 +65,8 @@ class AppDownloadController extends Controller
      */
     public function qr(Request $request)
     {
-        $iosUrl = $this->iosUrl;
-        $androidUrl = $this->androidUrl;
+        $iosUrl = config('services.app_links.ios', $this->iosUrl);
+        $androidUrl = config('services.app_links.android', $this->androidUrl);
         $downloadPageUrl = $this->getAppDownloadUrl($request);
 
         $dns2d = new DNS2D();

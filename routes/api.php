@@ -81,6 +81,23 @@ Route::get('ping', function () {
     return response()->json(['ok' => true, 'time' => now()->toIso8601String()]);
 });
 
+// company details printed on invoices / receipts the app makes on the phone (also offline)
+Route::get('business-info', function () {
+    $business = \App\Business::orderBy('id')->first();
+    $location = $business ? \App\BusinessLocation::where('business_id', $business->id)->orderBy('id')->first() : null;
+
+    return response()->json(['success' => true, 'data' => [
+        'name' => $business->name ?? 'DADIS ONE STOP',
+        'address' => $location ? collect([$location->landmark, $location->city])->filter()->implode(', ') : null,
+        'phone' => $location->mobile ?? null,
+        'email' => $location->email ?? null,
+        'tin' => $business->tax_number_1 ?? null,
+        'currency' => 'TZS',
+        'android_url' => config('services.app_links.android'),
+        'ios_url' => config('services.app_links.ios'),
+    ]]);
+});
+
 Route::post('auth', [\App\Http\Controllers\PassportAuthController::class, 'authenticate']);
 Route::post('login', [\App\Http\Controllers\PassportAuthController::class, 'login']);
 
@@ -247,6 +264,7 @@ Route::prefix('admin')->group(function () {
         Route::middleware('mobile.admin:maintenance.manage')->group(function () {
             Route::post('car-maintenance/{id}/attachments', [\App\Http\Controllers\Api\Admin\CarMaintenanceAdminController::class, 'uploadAttachment'])->middleware('throttle:30,1');
             Route::delete('car-maintenance/{id}/attachments/{attachment}', [\App\Http\Controllers\Api\Admin\CarMaintenanceAdminController::class, 'deleteAttachment']);
+            Route::post('car-maintenance/{id}/thank-you', [\App\Http\Controllers\Api\Admin\CarMaintenanceAdminController::class, 'thankYou'])->middleware('throttle:20,1');
             Route::apiResource('car-maintenance', \App\Http\Controllers\Api\Admin\CarMaintenanceAdminController::class)
                 ->only(['store', 'update', 'destroy'])
                 ->parameters(['car-maintenance' => 'id'])

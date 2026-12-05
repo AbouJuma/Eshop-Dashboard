@@ -290,6 +290,16 @@
         color: #ffffff;
     }
 
+    .action-btn-thanks {
+        background-color: #ecfdf5;
+        color: #059669;
+        border: none;
+    }
+    .action-btn-thanks:hover {
+        background-color: #059669;
+        color: #ffffff;
+    }
+
     .action-btn-edit {
         background-color: #eff6ff;
         color: #2563eb;
@@ -356,6 +366,7 @@
     <div>
         <a target="_blank" class="btn btn-sm btn-warning" href="{{ route('car-maintenance.print', ['id' => $justSaved->id, 'doc' => 'card']) }}"><i class="fa fas fa-id-card"></i> Next service card</a>
         <a target="_blank" class="btn btn-sm btn-default" href="{{ route('car-maintenance.print', ['id' => $justSaved->id, 'doc' => 'receipt']) }}"><i class="fa fas fa-receipt"></i> Receipt</a>
+        @include('car_maintenance._thank_you_button', ['record' => $justSaved, 'asButton' => true])
     </div>
 </div>
 @endif
@@ -585,6 +596,8 @@
 
                                             @include('car_maintenance._print_menu', ['record' => $item])
 
+                                            @include('car_maintenance._thank_you_button', ['record' => $item])
+
                                             <a href="{{ route('car-maintenance.edit', $item->id) }}" class="action-btn action-btn-edit" title="Edit">
                                                 <i class="fa fas fa-edit"></i>
                                             </a>
@@ -693,11 +706,57 @@
         </div>
     </div>
 </div>
+
+{{-- Thank-you SMS: message ready to edit, sent to the car owner --}}
+<div class="modal fade no-print" id="thankYouModal" tabindex="-1" role="dialog">
+    <div class="modal-dialog" role="document">
+        <form class="modal-content" method="POST" id="thankYouForm" style="border-radius:12px;">
+            @csrf
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal">&times;</button>
+                <h4 class="modal-title"><i class="fa fas fa-sms" style="color:#059669"></i> Thank-you SMS <span id="thankYouPlate" class="text-muted"></span></h4>
+            </div>
+            <div class="modal-body">
+                <p class="text-muted" style="margin-bottom:6px">To: <strong id="thankYouPhone"></strong></p>
+                <div id="thankYouSent" class="alert alert-info" style="display:none;padding:8px 12px"></div>
+                <div id="thankYouNoPhone" class="alert alert-warning" style="display:none;padding:8px 12px">This car has no owner phone number. Edit the car and add it first.</div>
+                <textarea name="message" id="thankYouMessage" class="form-control" rows="9" maxlength="{{ \App\Services\ServiceThankYou::MAX_LENGTH }}"></textarea>
+                <small class="text-muted"><span id="thankYouCount">0</span> characters · about <span id="thankYouParts">1</span> SMS</small>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-success" id="thankYouSend"><i class="fa fas fa-paper-plane"></i> Send SMS</button>
+            </div>
+        </form>
+    </div>
+</div>
 @endsection
 
 @section('javascript')
 <script>
 $(document).ready(function() {
+    // Thank-you SMS
+    function thankYouCount() {
+        var n = $('#thankYouMessage').val().length;
+        $('#thankYouCount').text(n);
+        $('#thankYouParts').text(n <= 160 ? 1 : Math.ceil(n / 153));
+    }
+    $(document).on('click', '.btn-thank-you', function() {
+        var b = $(this);
+        var phone = b.data('phone') || '';
+        $('#thankYouForm').attr('action', b.data('url'));
+        $('#thankYouPlate').text(b.data('plate') ? '· ' + b.data('plate') : '');
+        $('#thankYouPhone').text(phone || '—');
+        $('#thankYouMessage').val(b.data('message'));
+        $('#thankYouSent').toggle(!!b.data('sent')).text(b.data('sent') ? 'Already sent on ' + b.data('sent') + '. Sending again sends another SMS.' : '');
+        $('#thankYouNoPhone').toggle(!phone);
+        $('#thankYouSend').prop('disabled', !phone);
+        thankYouCount();
+        $('#thankYouModal').modal('show');
+    });
+    $('#thankYouMessage').on('input', thankYouCount);
+    $('#thankYouForm').on('submit', function() { $('#thankYouSend').prop('disabled', true); });
+
     // Open details modal and populate fields
     $('.btn-view-details').click(function() {
         var btn = $(this);

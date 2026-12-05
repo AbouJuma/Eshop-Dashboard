@@ -37,6 +37,12 @@ return [
         'secret_key' => env('BEEM_SECRET_KEY'),
     ],
 
+    // Store links of the customer app (download page, thank-you SMS after a service)
+    'app_links' => [
+        'android' => env('APP_ANDROID_URL', 'https://play.google.com/store/apps/details?id=com.dads.garage'),
+        'ios' => env('APP_IOS_URL', 'https://apps.apple.com/tz/app/d-world-tanzania/id6499099643'),
+    ],
+
     // In-app video calls: optional TURN relay for networks where phones cannot connect directly
     // (comma-separated urls, e.g. "turn:global.relay.metered.ca:80,turn:global.relay.metered.ca:443?transport=tcp")
     'webrtc' => [

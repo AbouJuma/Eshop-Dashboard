@@ -181,7 +181,23 @@ class CarMaintenanceAdminController extends Controller
             'cost' => (float) $record->cost,
             'car' => $record->car ? $this->carPayload($record->car) : null,
             'attachments_count' => \App\Models\MediaAttachment::countFor('car_maintenance', $record->id),
+            'thanked_at' => optional($record->thanked_at)->format('Y-m-d H:i'),
+            'thank_you_message' => \App\Services\ServiceThankYou::message($record),
         ];
+    }
+
+    /** "Thank you" SMS to the car owner (next service or mileage, app download links). */
+    public function thankYou(Request $request, $id)
+    {
+        $request->validate(['message' => 'nullable|string|max:'.\App\Services\ServiceThankYou::MAX_LENGTH]);
+        $record = $this->findRecord($request, $id);
+        [$ok, $message] = \App\Services\ServiceThankYou::send($record, $request->input('message'));
+
+        return response()->json([
+            'success' => $ok,
+            'message' => $message,
+            'data' => $this->recordPayload($record->fresh(['car', 'creator'])),
+        ], $ok ? 200 : 422);
     }
 
     // ---- reference photos / videos of the work ----

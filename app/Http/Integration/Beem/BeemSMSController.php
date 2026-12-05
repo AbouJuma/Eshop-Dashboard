@@ -56,6 +56,53 @@ class BeemSMSController
         return;
     }
 
+    /**
+     * Sends one SMS and says whether Beem accepted it (send() above does not report back).
+     * Tests swap the sender with BeemSMSController::$fake.
+     */
+    public static $fake = null;
+
+    static function deliver(string $phone, string $message): bool
+    {
+        if (self::$fake) {
+            return (bool) call_user_func(self::$fake, $phone, $message);
+        }
+        $ch = curl_init(Constants::BASE_URL);
+        curl_setopt_array($ch, [
+            CURLOPT_POST => true,
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT => 30,
+            CURLOPT_HTTPHEADER => [
+                'Authorization:Basic '.base64_encode(config('services.beem.api_key').':'.config('services.beem.secret_key')),
+                'Content-Type: application/json',
+            ],
+            CURLOPT_POSTFIELDS => json_encode([
+                'source_addr' => 'OneMile',
+                'encoding' => 0,
+                'schedule_time' => '',
+                'message' => $message,
+                'recipients' => [['recipient_id' => 1, 'dest_addr' => $phone]],
+            ]),
+        ]);
+        $response = curl_exec($ch);
+        $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+
+        $ok = $response !== false && $code >= 200 && $code < 300 && (json_decode($response, true)['successful'] ?? true);
+        if ($ok) {
+            Log::info("SMS sent to {$phone}");
+            try {
+                (new SMSBalanceService())->deductUsage(1);
+            } catch (\Throwable $e) {
+                Log::error('Failed to track SMS usage: '.$e->getMessage());
+            }
+        } else {
+            Log::error("SMS to {$phone} failed (HTTP {$code}): ".substr((string) $response, 0, 300));
+        }
+
+        return (bool) $ok;
+    }
+
     static function sendToMany($message,$phone_array=null){
         $phone_array = $phone_array != null ? $phone_array : Constants::PHONE_ARRAY;
         foreach($phone_array as $item){
