@@ -163,7 +163,17 @@ class PosAdminController extends Controller
             'amount_paid' => 'required|numeric|min:0',
             'payment_reference' => 'nullable|string|max:100',
             'note' => 'nullable|string|max:500',
+            'sold_at' => 'nullable|date', // when the sale was made on the phone (sales made offline are sent later)
         ]);
+
+        // a sale made offline keeps its own time: never in the future, at most 30 days back
+        $soldAt = now();
+        if ($request->filled('sold_at')) {
+            $at = \Carbon\Carbon::parse($request->sold_at)->setTimezone(config('app.timezone'));
+            if ($at->lt($soldAt) && $at->gt(now()->subDays(30))) {
+                $soldAt = $at;
+            }
+        }
 
         $user = $request->user();
         $businessId = $user->business_id;
@@ -239,7 +249,7 @@ class PosAdminController extends Controller
                 'status' => 'final',
                 'location_id' => $location->id,
                 'contact_id' => $contact->id,
-                'transaction_date' => now(),
+                'transaction_date' => $soldAt,
                 'discount_type' => 'fixed',
                 'discount_amount' => $discount,
                 'final_total' => $total,
@@ -260,7 +270,7 @@ class PosAdminController extends Controller
                 $this->transactionUtil->createOrUpdatePaymentLines($transaction, [[
                     'amount' => min($paid, $total),
                     'method' => $request->payment_method,
-                    'paid_on' => now()->toDateTimeString(),
+                    'paid_on' => $soldAt->toDateTimeString(),
                     'note' => $request->input('payment_reference'),
                     // read by the portal code for custom methods (mobile money numbers etc.)
                     'transaction_no_1' => $request->input('payment_reference'), 'transaction_no_2' => $request->input('payment_reference'),
