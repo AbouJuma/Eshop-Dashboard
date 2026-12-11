@@ -28,7 +28,7 @@ class ServiceThankYou
 
     public static function link(): string
     {
-        return (string) config('services.app_links.download');
+        return (string) (config('services.app_links.download') ?: 'https://apis.dadisonestop.com/app-download');
     }
 
     public static function message(CarMaintenance $record): string
@@ -60,9 +60,9 @@ class ServiceThankYou
         $for = $plate !== '' ? " for servicing {$plate}" : ' for servicing with us';
         foreach ($nexts as $next) {
             foreach ([
-                "{$hi}{$for} at Dadi's One Stop. {$next}. Service history & shop in our app: {$link}",
-                "{$hi}{$for} at Dadi's One Stop. {$next}. Get our app: {$link}",
-                "Thanks{$for} at Dadi's One Stop. {$next}. App: {$link}",
+                "{$hi}{$for} at Dadi's Onestop. {$next}. Service history & shop in our app: {$link}",
+                "{$hi}{$for} at Dadi's Onestop. {$next}. Get our app: {$link}",
+                "Thanks{$for} at Dadi's Onestop. {$next}. App: {$link}",
             ] as $text) {
                 if (self::smsLength($text) <= self::MAX_LENGTH) {
                     return $text;
@@ -70,7 +70,7 @@ class ServiceThankYou
             }
         }
 
-        return "Dadi's One Stop: {$nexts[count($nexts) - 1]}. App: {$link}";
+        return "Dadi's Onestop: {$nexts[count($nexts) - 1]}. App: {$link}";
     }
 
     /**
@@ -139,7 +139,7 @@ class ServiceThankYou
      */
     public static function sendAfterSave(CarMaintenance $record): void
     {
-        if (! config('services.thank_you.auto') || $record->thanked_at || ! self::phone(optional($record->car)->owner_phone)) {
+        if (! config('services.thank_you.auto', true) || $record->thanked_at || ! self::phone(optional($record->car)->owner_phone)) {
             return;
         }
         $id = $record->id;

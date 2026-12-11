@@ -67,11 +67,20 @@ class BeemSMSController
         if (self::$fake) {
             return (bool) call_user_func(self::$fake, $phone, $message);
         }
+        if (! config('services.beem.api_key') || ! config('services.beem.secret_key')) {
+            Log::error("SMS to {$phone} not sent: BEEM_API_KEY / BEEM_SECRET_KEY missing in .env (run php artisan config:clear after adding them)");
+
+            return false;
+        }
+        // same request as the order / booking SMS that reach phones (send() above, OrderController)
         $ch = curl_init(Constants::BASE_URL);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 0);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, 0);
         curl_setopt_array($ch, [
             CURLOPT_POST => true,
             CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_TIMEOUT => 30,
+            CURLOPT_CONNECTTIMEOUT => 20,
+            CURLOPT_TIMEOUT => 45,
             CURLOPT_HTTPHEADER => [
                 'Authorization:Basic '.base64_encode(config('services.beem.api_key').':'.config('services.beem.secret_key')),
                 'Content-Type: application/json',
@@ -81,23 +90,26 @@ class BeemSMSController
                 'encoding' => 0,
                 'schedule_time' => '',
                 'message' => $message,
-                'recipients' => [['recipient_id' => 1, 'dest_addr' => $phone]],
+                'recipients' => [['recipient_id' => '1', 'dest_addr' => $phone]],
             ]),
         ]);
         $response = curl_exec($ch);
         $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $curlError = curl_error($ch);
         curl_close($ch);
 
-        $ok = $response !== false && $code >= 200 && $code < 300 && (json_decode($response, true)['successful'] ?? true);
+        $json = is_string($response) ? json_decode($response, true) : null;
+        $ok = $response !== false && $code >= 200 && $code < 300 && ($json['successful'] ?? true) && (int) ($json['valid'] ?? 1) > 0;
         if ($ok) {
-            Log::info("SMS sent to {$phone}");
+            // request_id lets Beem's delivery report be looked up
+            Log::info("SMS sent to {$phone}: ".substr((string) $response, 0, 300));
             try {
                 (new SMSBalanceService())->deductUsage(1);
             } catch (\Throwable $e) {
                 Log::error('Failed to track SMS usage: '.$e->getMessage());
             }
         } else {
-            Log::error("SMS to {$phone} failed (HTTP {$code}): ".substr((string) $response, 0, 300));
+            Log::error("SMS to {$phone} failed (HTTP {$code}".($curlError ? ", {$curlError}" : '').'): '.substr((string) $response, 0, 300));
         }
 
         return (bool) $ok;

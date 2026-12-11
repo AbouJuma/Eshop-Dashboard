@@ -29,6 +29,7 @@ class AppRole extends Model
         'roadside.view_all' => ['Roadside', 'See all roadside requests', 'Every request, including jobs taken by other mechanics. Without it, only their own jobs.'],
         'roadside.manage' => ['Roadside', 'Supervise roadside jobs', 'Decline requests and update or cancel jobs assigned to someone else.'],
         'billboard.manage' => ['Billboard', 'Manage billboard', 'Post, reorder, hide and delete the slides on the customer app home screen.'],
+        'pos.sell' => ['Point of sale', 'Sell in POS', 'Sell products from a chosen branch in the app (stock, payment, receipt). Sales show on the portal like POS sales.'],
     ];
 
     /** Roles created for every business that uses the app panel. */
@@ -38,12 +39,16 @@ class AppRole extends Model
             'permissions' => [
                 'dashboard.view', 'orders.view', 'orders.manage', 'bookings.view', 'bookings.manage',
                 'maintenance.view', 'maintenance.manage', 'roadside.accept', 'roadside.view_all',
-                'roadside.manage', 'billboard.manage',
+                'roadside.manage', 'billboard.manage', 'pos.sell',
             ],
         ],
         'Mechanic' => [
             'description' => 'Roadside jobs: accepts new requests and sees only the jobs they took.',
             'permissions' => ['roadside.accept'],
+        ],
+        'Cashier' => [
+            'description' => 'Sells products in the app POS and prints receipts.',
+            'permissions' => ['pos.sell'],
         ],
     ];
 

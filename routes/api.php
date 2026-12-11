@@ -272,6 +272,16 @@ Route::prefix('admin')->group(function () {
                 ->names('api.admin.car-maintenance');
         });
 
+        // Point of sale: sell from a chosen branch, receipt on the phone
+        Route::middleware('mobile.admin:pos.sell')->prefix('pos')->group(function () {
+            Route::get('locations', [\App\Http\Controllers\Api\Admin\PosAdminController::class, 'locations']);
+            Route::get('products', [\App\Http\Controllers\Api\Admin\PosAdminController::class, 'products']);
+            Route::get('customers', [\App\Http\Controllers\Api\Admin\PosAdminController::class, 'customers']);
+            Route::get('sales', [\App\Http\Controllers\Api\Admin\PosAdminController::class, 'index']);
+            Route::get('sales/{id}', [\App\Http\Controllers\Api\Admin\PosAdminController::class, 'show']);
+            Route::post('sales', [\App\Http\Controllers\Api\Admin\PosAdminController::class, 'store'])->middleware('throttle:60,1');
+        });
+
         Route::middleware('mobile.admin:billboard.manage')->group(function () {
             Route::get('billboard', [\App\Http\Controllers\Api\Admin\BillboardAdminController::class, 'index']);
             Route::post('billboard', [\App\Http\Controllers\Api\Admin\BillboardAdminController::class, 'store']);

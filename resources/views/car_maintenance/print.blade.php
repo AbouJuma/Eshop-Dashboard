@@ -17,6 +17,17 @@
     $lines = collect(preg_split('/\r\n|\r|\n/', (string) $record->details))->map(fn ($l) => trim($l, " \t-•*"))->filter()->values();
     $vehicle = trim(implode(' ', array_filter([$car->car_brand ?? null, $car->car_model ?? null, $car->car_year ?? null])));
     $money = fn ($v) => 'TZS '.number_format((float) $v, 0);
+    $servedBy = $record->creator ? trim($record->creator->first_name.' '.$record->creator->last_name) : null;
+    // "scan to get our app" on thermal receipts and cards (same page as the QR posters and the SMS link)
+    $appLink = \App\Services\ServiceThankYou::link();
+    $appQr = null;
+    if (in_array($size, ['58mm', '80mm'])) {
+        try {
+            $appQr = (new \Milon\Barcode\DNS2D())->getBarcodePNG($appLink, 'QRCODE', 4, 4);
+        } catch (\Throwable $e) {
+            $appQr = null;
+        }
+    }
     $title = ($isCard ? 'Next Service Card' : 'Service Receipt').' · '.($car->car_plate_number ?? $record->receipt_number);
 @endphp
 <!DOCTYPE html>
@@ -113,6 +124,70 @@
         .size-58mm .due .km { font-size: 2em; }
         .cut { text-align: center; color: var(--muted); font-size: .8em; margin-top: 2mm; }
 
+        /* =====================================================================
+           THERMAL (58 / 80 mm rolls, 80 × 50 mm labels): only solid black prints well,
+           so: black bands, heavy type, thick rules, no light greys.
+           ===================================================================== */
+        @font-face { font-family: 'DadisRoboto'; font-weight: 400; src: url('{{ asset('fonts/roboto/Roboto-Regular.ttf') }}') format('truetype'); }
+        @font-face { font-family: 'DadisRoboto'; font-weight: 700 900; src: url('{{ asset('fonts/roboto/Roboto-Bold.ttf') }}') format('truetype'); }
+        .thermal { font-family: 'DadisRoboto', Roboto, "Segoe UI", Arial, sans-serif; color: #000; line-height: 1.3; font-variant-numeric: tabular-nums; }
+        .thermal .t-muted { color: #222; }
+        .t-head { text-align: center; }
+        .t-head .logo { max-height: 16mm; max-width: 70%; display: block; margin: 0 auto 1.5mm; }
+        .size-58mm .t-head .logo { max-height: 12mm; }
+        .t-biz { font-weight: 900; font-size: 1.32em; letter-spacing: .03em; text-transform: uppercase; line-height: 1.1; }
+        .t-sub { font-size: .86em; margin-top: .6mm; }
+        .t-band { background: #000; color: #fff; text-align: center; font-weight: 900; letter-spacing: .2em; padding: 1.5mm 1mm; margin: 2.6mm 0 2.2mm; font-size: 1.02em; border-radius: 1mm; }
+        .t-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 1.6mm 3mm; }
+        .t-meta .k { display: block; font-size: .7em; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+        .t-meta .v { display: block; font-weight: 700; font-size: 1em; word-break: break-word; }
+        .t-meta .full { grid-column: 1 / -1; }
+        .t-meta .right { text-align: right; }
+        .t-title { display: flex; align-items: center; gap: 2mm; font-size: .74em; font-weight: 900; letter-spacing: .16em; text-transform: uppercase; margin: 3mm 0 1.4mm; }
+        .t-title::after { content: ''; flex: 1; border-top: 1.5px solid #000; }
+        .t-vehicle { display: flex; align-items: center; justify-content: space-between; gap: 2mm; }
+        .t-plate { display: inline-block; border: 2.5px solid #000; border-radius: 1.6mm; padding: .5mm 2.6mm; font-weight: 900; font-size: 1.45em; letter-spacing: .12em; white-space: nowrap; }
+        .size-58mm .t-plate { font-size: 1.25em; padding: .4mm 2mm; }
+        .t-vehicle .model { text-align: right; font-weight: 700; font-size: .92em; }
+        .t-list { list-style: none; margin: 0; padding: 0; counter-reset: work; }
+        .t-list li { counter-increment: work; display: flex; gap: 2mm; padding: 1.1mm 0; border-bottom: 1px dotted #000; }
+        .t-list li:last-child { border-bottom: 0; }
+        .t-list li::before { content: counter(work) '.'; font-weight: 900; min-width: 4mm; }
+        .t-total { display: flex; justify-content: space-between; align-items: center; background: #000; color: #fff; padding: 2mm 2.6mm; margin-top: 3mm; border-radius: 1.2mm; }
+        .t-total .l { font-weight: 900; letter-spacing: .16em; font-size: .9em; }
+        .t-total .a { font-weight: 900; font-size: 1.55em; }
+        .size-58mm .t-total .a { font-size: 1.3em; }
+        .t-next { border: 2px dashed #000; border-radius: 2mm; padding: 2mm; text-align: center; margin-top: 3mm; }
+        .t-next .k { font-size: .72em; font-weight: 900; letter-spacing: .18em; }
+        .t-next .km { font-size: 1.9em; font-weight: 900; line-height: 1.1; margin-top: .5mm; }
+        .t-next .d { font-weight: 700; }
+        .t-next .hint { font-size: .74em; }
+        .t-foot { text-align: center; margin-top: 3.2mm; }
+        .t-foot .thanks { font-weight: 900; font-size: 1.08em; }
+        .t-app { display: flex; align-items: center; gap: 2.5mm; border-top: 1.5px solid #000; margin-top: 3mm; padding-top: 2.5mm; text-align: left; }
+        .t-app img { width: 20mm; height: 20mm; image-rendering: pixelated; flex: none; }
+        .size-58mm .t-app img { width: 16mm; height: 16mm; }
+        .t-app .k { font-weight: 900; font-size: .95em; }
+        .t-app .s { font-size: .78em; }
+        .t-stamp { text-align: center; font-size: .78em; margin-top: 2mm; }
+
+        /* next-service card on a label or a roll */
+        .c-band { display: flex; justify-content: space-between; align-items: center; gap: 2mm; background: #000; color: #fff; padding: 1.2mm 2mm; border-radius: 1mm; }
+        .c-band .n { font-weight: 900; text-transform: uppercase; letter-spacing: .04em; font-size: .98em; line-height: 1.1; }
+        .c-band .p { font-weight: 700; font-size: .86em; white-space: nowrap; }
+        .c-due { text-align: center; margin: 1.4mm 0 1.2mm; }
+        .c-due .k { font-size: .74em; font-weight: 900; letter-spacing: .22em; }
+        .c-due .km { font-size: 2.55em; font-weight: 900; line-height: 1.02; letter-spacing: -.01em; }
+        .size-80mm .c-due .km { font-size: 2.9em; }
+        .size-58mm .c-due .km { font-size: 2.2em; }
+        .c-due .d { font-size: 1.05em; font-weight: 700; }
+        .c-due .hint { font-size: .72em; }
+        .c-row { display: flex; justify-content: space-between; align-items: center; gap: 2mm; }
+        .c-row .t { font-weight: 900; text-align: right; font-size: .95em; }
+        .c-foot { display: flex; justify-content: space-between; gap: 2mm; border-top: 1.5px solid #000; margin-top: 1.4mm; padding-top: .9mm; font-size: .82em; font-weight: 700; }
+        .size-label .c-band .p { font-size: .8em; }
+        .size-label .t-plate { font-size: 1.15em; padding: .2mm 1.8mm; border-width: 2px; }
+
         @media print {
             html, body { background: #fff; }
             .toolbar { display: none !important; }
@@ -151,8 +226,52 @@
 <div class="stage">
 <div class="paper">
 
-@if($isCard)
-    {{-- ================= NEXT SERVICE CARD ================= --}}
+@if($isCard && $narrow)
+    {{-- ================= NEXT SERVICE CARD — LABEL / THERMAL ================= --}}
+    <div class="thermal">
+        @if($logo && $size !== 'label')<div class="t-head"><img class="logo" src="{{ $logo }}" alt=""></div>@endif
+        <div class="c-band">
+            <span class="n">{{ $businessName }}</span>
+            @if($phone)<span class="p">☎ {{ $phone }}</span>@endif
+        </div>
+
+        <div class="c-due">
+            <div class="k">NEXT SERVICE DUE</div>
+            @if($record->next_service_kilometer)
+                <div class="km">{{ number_format($record->next_service_kilometer) }} km</div>
+            @endif
+            @if($record->next_service_date)
+                <div class="{{ $record->next_service_kilometer ? 'd' : 'km' }}">{{ $record->next_service_kilometer ? 'or by ' : '' }}{{ $record->next_service_date->format('d M Y') }}</div>
+                @if($record->next_service_kilometer && $size !== 'label')<div class="hint">whichever comes first</div>@endif
+            @endif
+            @if(! $record->hasNextService())
+                <div class="d">Not scheduled</div>
+            @endif
+        </div>
+
+        <div class="c-row">
+            <span class="t-plate">{{ strtoupper($car->car_plate_number ?? '—') }}</span>
+            <span class="t">{{ $record->type_label }}</span>
+        </div>
+        <div class="c-foot">
+            <span>Serviced {{ optional($record->service_date)->format('d/m/Y') }}</span>
+            @if($record->serviced_kilometer)<span>at {{ number_format($record->serviced_kilometer) }} km</span>@endif
+        </div>
+
+        @if($size !== 'label')
+            <div class="t-foot"><div class="thanks">Please come back on time!</div><div>Thank you for choosing {{ $businessName }}.</div></div>
+            @if($appQr)
+                <div class="t-app">
+                    <img src="data:image/png;base64,{{ $appQr }}" alt="">
+                    <div><div class="k">Get our app</div><div class="s">Your service history, reminders and our shop. Android &amp; iPhone.</div></div>
+                </div>
+            @endif
+        @endif
+    </div>
+    @if($size === 'label')<div class="cut">Label 80 × 50 mm — choose your label printer in the print dialog</div>@endif
+
+@elseif($isCard)
+    {{-- ================= NEXT SERVICE CARD — A4 / A5 ================= --}}
     <div class="card-wrap">
         <div class="card-head">
             <div>
@@ -195,48 +314,69 @@
 
 @elseif($narrow)
     {{-- ================= RECEIPT — THERMAL ================= --}}
-    <div class="center">
-        @if($logo)<img class="logo" src="{{ $logo }}" alt=""><br>@endif
-        <div class="biz upper">{{ $businessName }}</div>
-        @if($address)<div class="muted">{{ $address }}</div>@endif
-        @if($phone)<div class="muted">Tel: {{ $phone }}</div>@endif
-        @if($email && $size === '80mm')<div class="muted">{{ $email }}</div>@endif
-        <div class="doc-title">SERVICE RECEIPT</div>
-    </div>
-    <hr class="rule">
-    <div class="row"><span>Receipt No</span><span class="b mono">{{ $record->receipt_number }}</span></div>
-    <div class="row"><span>Date</span><span>{{ optional($record->service_date)->format('d/m/Y') }}</span></div>
-    <div class="row"><span>Service</span><span class="b">{{ $record->type_label }}</span></div>
-    <hr class="rule">
-    <div class="row"><span>Plate No</span><span class="b">{{ strtoupper($car->car_plate_number ?? '—') }}</span></div>
-    @if($vehicle)<div class="row"><span>Vehicle</span><span>{{ $vehicle }}</span></div>@endif
-    @if($car && $car->owner_name)<div class="row"><span>Customer</span><span>{{ $car->owner_name }}</span></div>@endif
-    @if($car && $car->owner_phone)<div class="row"><span>Phone</span><span>{{ $car->owner_phone }}</span></div>@endif
-    @if($record->serviced_kilometer)<div class="row"><span>Mileage</span><span>{{ number_format($record->serviced_kilometer) }} km</span></div>@endif
-    <hr class="rule">
-    <div class="b upper" style="margin-bottom:1mm">Work done</div>
-    <table class="items">
-        @forelse($lines as $line)
-            <tr><td>• {{ $line }}</td></tr>
-        @empty
-            <tr><td>{{ $record->type_label }}</td></tr>
-        @endforelse
-    </table>
-    <hr class="rule solid">
-    <div class="row total"><span>TOTAL</span><span>{{ $money($record->cost) }}</span></div>
-    <hr class="rule solid">
-    @if($record->hasNextService())
-        <div class="next-box">
-            <div class="b upper" style="font-size:.85em">Next service</div>
-            @if($record->next_service_kilometer)<div class="v">{{ number_format($record->next_service_kilometer) }} km</div>@endif
-            @if($record->next_service_date)<div class="b">{{ $record->next_service_kilometer ? 'or ' : '' }}{{ $record->next_service_date->format('d M Y') }}</div>@endif
+    <div class="thermal">
+        <div class="t-head">
+            @if($logo)<img class="logo" src="{{ $logo }}" alt="">@endif
+            <div class="t-biz">{{ $businessName }}</div>
+            @if($address)<div class="t-sub">{{ $address }}</div>@endif
+            @if($phone || ($email && $size === '80mm'))
+                <div class="t-sub">{{ $phone ? 'Tel '.$phone : '' }}{{ $phone && $email && $size === '80mm' ? ' · ' : '' }}{{ $email && $size === '80mm' ? $email : '' }}</div>
+            @endif
         </div>
-    @endif
-    @if($record->creator)<div class="center muted" style="margin-top:2mm">Served by {{ trim($record->creator->first_name.' '.$record->creator->last_name) }}</div>@endif
-    <div class="center" style="margin-top:2.5mm">
-        <div class="b">Thank you for your business!</div>
-        <div class="muted">Drive safely.</div>
-        <div class="muted mono" style="margin-top:1.5mm; font-size:.85em">{{ now()->format('d/m/Y H:i') }}</div>
+
+        <div class="t-band">SERVICE RECEIPT</div>
+
+        <div class="t-meta">
+            <div><span class="k">Receipt No</span><span class="v">{{ $record->receipt_number }}</span></div>
+            <div class="right"><span class="k">Date</span><span class="v">{{ optional($record->service_date)->format('d M Y') }}</span></div>
+            <div class="full"><span class="k">Service</span><span class="v">{{ $record->type_label }}</span></div>
+        </div>
+
+        <div class="t-title">Vehicle</div>
+        <div class="t-vehicle">
+            <span class="t-plate">{{ strtoupper($car->car_plate_number ?? '—') }}</span>
+            <span class="model">{{ $vehicle }}@if($record->serviced_kilometer)<br>{{ number_format($record->serviced_kilometer) }} km @endif</span>
+        </div>
+        @if($car && ($car->owner_name || $car->owner_phone))
+            <div class="t-meta" style="margin-top:1.8mm">
+                @if($car->owner_name)<div><span class="k">Customer</span><span class="v">{{ $car->owner_name }}</span></div>@endif
+                @if($car->owner_phone)<div class="right"><span class="k">Phone</span><span class="v">{{ $car->owner_phone }}</span></div>@endif
+            </div>
+        @endif
+
+        <div class="t-title">Work done</div>
+        <ol class="t-list">
+            @forelse($lines as $line)
+                <li><span>{{ $line }}</span></li>
+            @empty
+                <li><span>{{ $record->type_label }}</span></li>
+            @endforelse
+        </ol>
+
+        <div class="t-total"><span class="l">TOTAL</span><span class="a">{{ $money($record->cost) }}</span></div>
+
+        @if($record->hasNextService())
+            <div class="t-next">
+                <div class="k">NEXT SERVICE</div>
+                @if($record->next_service_kilometer)<div class="km">{{ number_format($record->next_service_kilometer) }} km</div>@endif
+                @if($record->next_service_date)
+                    <div class="{{ $record->next_service_kilometer ? 'd' : 'km' }}">{{ $record->next_service_kilometer ? 'or by ' : '' }}{{ $record->next_service_date->format('d M Y') }}</div>
+                @endif
+                @if($record->next_service_kilometer && $record->next_service_date)<div class="hint">whichever comes first</div>@endif
+            </div>
+        @endif
+
+        <div class="t-foot">
+            <div class="thanks">Thank you for choosing us!</div>
+            <div>Drive safely.@if($servedBy) Served by {{ $servedBy }}.@endif</div>
+        </div>
+        @if($appQr)
+            <div class="t-app">
+                <img src="data:image/png;base64,{{ $appQr }}" alt="">
+                <div><div class="k">Get our app</div><div class="s">Scan for your service history, reminders and our shop. Android &amp; iPhone.</div></div>
+            </div>
+        @endif
+        <div class="t-stamp">Printed {{ now()->format('d/m/Y H:i') }}</div>
     </div>
 
 @else
