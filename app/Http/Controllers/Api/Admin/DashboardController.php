@@ -62,6 +62,10 @@ class DashboardController extends Controller
                     'value' => (float) $records()->sum('cost'),
                     'by_type' => $records()->selectRaw('service_type, COUNT(*) as total')->groupBy('service_type')->pluck('total', 'service_type'),
                 ],
+                // own sales (portal and app POS), for users who sell
+                'sales' => in_array('pos.sell', MobileAdmin::permissions($user))
+                    ? app(ReportAdminController::class)->sales($request, MobileAdmin::scope($request), $user->id)
+                    : null,
             ],
         ]);
     }

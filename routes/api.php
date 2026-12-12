@@ -238,6 +238,7 @@ Route::prefix('admin')->group(function () {
 
         // Everything below depends on the permissions of the user's app role (see App\Models\AppRole)
         Route::get('dashboard', [\App\Http\Controllers\Api\Admin\DashboardController::class, 'index'])->middleware('mobile.admin:dashboard.view');
+        Route::get('reports', [\App\Http\Controllers\Api\Admin\ReportAdminController::class, 'index'])->middleware('mobile.admin:dashboard.view');
 
         Route::middleware('mobile.admin:orders.view,orders.manage')->group(function () {
             Route::get('orders', [\App\Http\Controllers\Api\Admin\OrderAdminController::class, 'index']);
