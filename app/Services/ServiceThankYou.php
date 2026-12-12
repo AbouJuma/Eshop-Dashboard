@@ -35,7 +35,9 @@ class ServiceThankYou
     {
         $car = $record->car;
         $name = substr(preg_replace('/[^A-Za-z\'-]/', '', strtr(explode(' ', trim((string) ($car->owner_name ?? '')))[0] ?? '', self::PLAIN)), 0, 15);
-        $plate = trim(preg_replace('/[^A-Z0-9 -]/', '', strtoupper(strtr((string) ($car->car_plate_number ?? ''), self::PLAIN))));
+        $plate = trim(preg_replace('/\s+/', ' ', preg_replace('/[^A-Z0-9 -]/', '', strtoupper(strtr((string) ($car->car_plate_number ?? ''), self::PLAIN)))));
+        // written the usual way: "T823 DEP", not "T 823 DEP"
+        $plate = preg_replace('/^T (?=\d)/', 'T', $plate);
         $link = self::link();
 
         $km = fn ($v) => number_format((int) $v).'km';
