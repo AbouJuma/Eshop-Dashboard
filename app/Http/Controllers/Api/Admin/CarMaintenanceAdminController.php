@@ -3,19 +3,21 @@
 namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\MobileAdmin;
 use App\Models\Car;
 use App\Models\CarMaintenance;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Mobile admin equivalent of CarMaintenanceController (web), scoped to the admin's business.
+ * Mobile admin equivalent of CarMaintenanceController (web), for the businesses the admin may see
+ * (MobileAdmin::scope: the one chosen in the app, or all of theirs).
  */
 class CarMaintenanceAdminController extends Controller
 {
     public function index(Request $request)
     {
-        $query = CarMaintenance::with(['car', 'creator'])->where('business_id', $request->user()->business_id);
+        $query = CarMaintenance::with(['car', 'creator'])->whereIn('business_id', MobileAdmin::scope($request));
 
         if ($request->filled('search')) {
             $search = '%'.$request->search.'%';
@@ -44,7 +46,7 @@ class CarMaintenanceAdminController extends Controller
 
     public function cars(Request $request)
     {
-        $query = Car::where('business_id', $request->user()->business_id)->withCount('maintenances');
+        $query = Car::whereIn('business_id', MobileAdmin::scope($request))->withCount('maintenances');
 
         if ($request->filled('search')) {
             $search = '%'.$request->search.'%';
@@ -65,7 +67,8 @@ class CarMaintenanceAdminController extends Controller
 
     public function store(Request $request)
     {
-        $businessId = $request->user()->business_id;
+        // a new car goes to the business chosen in the app (the user's own when showing several)
+        $businessId = MobileAdmin::targetBusiness($request);
         $isExisting = $request->filled('car_id');
 
         $rules = $this->serviceRules($request);
@@ -86,7 +89,10 @@ class CarMaintenanceAdminController extends Controller
         $request->validate($rules);
 
         if ($isExisting) {
-            $carId = Car::where('business_id', $businessId)->findOrFail($request->car_id)->id;
+            // a saved car keeps its own business
+            $car = Car::whereIn('business_id', MobileAdmin::businessIds($request->user()))->findOrFail($request->car_id);
+            $carId = $car->id;
+            $businessId = (int) $car->business_id;
         } else {
             $plate = \App\Services\CarDuplicates::cleanPlate($request->car_plate_number);
             $chassis = $request->filled('car_chassis_number') ? strtoupper(trim($request->car_chassis_number)) : null;
@@ -147,7 +153,7 @@ class CarMaintenanceAdminController extends Controller
 
     private function findRecord(Request $request, $id): CarMaintenance
     {
-        return CarMaintenance::with(['car', 'creator'])->where('business_id', $request->user()->business_id)->findOrFail($id);
+        return CarMaintenance::with(['car', 'creator'])->whereIn('business_id', MobileAdmin::businessIds($request->user()))->findOrFail($id);
     }
 
     private function serviceRules(Request $request): array

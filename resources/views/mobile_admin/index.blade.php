@@ -33,6 +33,7 @@
                         <th>Name</th>
                         <th>Phone / Email</th>
                         <th>Role</th>
+                        <th>Businesses</th>
                         <th>Status</th>
                         <th>Signed in to app</th>
                         <th>Actions</th>
@@ -52,6 +53,14 @@
                                     <span class="label label-info">{{ $appRoles[$user->app_role_id] }}</span>
                                 @else
                                     <span class="label label-warning">{{ \App\Http\Middleware\MobileAdmin::roleName($user) ?? 'No access' }}</span>
+                                @endif
+                            </td>
+                            <td>
+                                @if($isPortalAdmin)
+                                    All
+                                @else
+                                    @php($extraIds = json_decode((string) $user->app_business_ids, true) ?: [])
+                                    {{ collect(array_merge([$user->business_id], $extraIds))->unique()->map(fn ($id) => $businessNames[$id] ?? null)->filter()->implode(', ') }}
                                 @endif
                             </td>
                             <td>
@@ -95,7 +104,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="7" class="text-center text-muted">No mobile admins yet.</td></tr>
+                        <tr><td colspan="8" class="text-center text-muted">No mobile admins yet.</td></tr>
                     @endforelse
                 </tbody>
             </table>

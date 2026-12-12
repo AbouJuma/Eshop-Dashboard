@@ -133,4 +133,50 @@ class MobileAdmin
 
         return $user->hasRole(self::mechanicRoleName($user->business_id)) ? 'Mechanic' : 'App Admin';
     }
+
+    /**
+     * Businesses the user may work with in the app: portal admins every business, everyone else
+     * their own business plus the ones ticked on their account in the portal (users.app_business_ids).
+     */
+    public static function businessIds(User $user): array
+    {
+        $all = \App\Business::orderBy('id')->pluck('id')->map(fn ($id) => (int) $id)->all();
+        if (self::isPortalAdmin($user)) {
+            return $all;
+        }
+        $extra = $user->app_business_ids;
+        $extra = is_array($extra) ? $extra : (json_decode((string) $extra, true) ?: []);
+        $ids = array_map('intval', array_merge([$user->business_id], $extra));
+
+        return array_values(array_intersect($all, $ids));
+    }
+
+    /**
+     * Businesses to show for this request: the one the app asked for (?business_id=), when the user
+     * may see it, otherwise all of the user's businesses.
+     */
+    public static function scope(Request $request): array
+    {
+        $ids = self::businessIds($request->user());
+        $wanted = (int) $request->input('business_id');
+
+        return $wanted && in_array($wanted, $ids, true) ? [$wanted] : $ids;
+    }
+
+    /** The business new records go to: the chosen one, or the user's own when showing several. */
+    public static function targetBusiness(Request $request): int
+    {
+        $scope = self::scope($request);
+
+        return count($scope) === 1 ? $scope[0] : (int) $request->user()->business_id;
+    }
+
+    /** [{id, name}] of the user's businesses, for the app's business picker. */
+    public static function businesses(User $user): array
+    {
+        $ids = self::businessIds($user);
+
+        return \App\Business::whereIn('id', $ids)->orderBy('id')->get(['id', 'name'])
+            ->map(fn ($b) => ['id' => (int) $b->id, 'name' => $b->name])->all();
+    }
 }

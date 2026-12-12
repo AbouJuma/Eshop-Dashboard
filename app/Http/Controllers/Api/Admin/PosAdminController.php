@@ -6,6 +6,7 @@ use App\Business;
 use App\BusinessLocation;
 use App\Contact;
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\MobileAdmin;
 use App\Transaction;
 use App\Utils\ContactUtil;
 use App\Utils\ProductUtil;
@@ -37,11 +38,24 @@ class PosAdminController extends Controller
     public function locations(Request $request)
     {
         $user = $request->user();
-        $walkIn = $this->walkInCustomer($user->business_id);
+        $names = Business::pluck('name', 'id');
+        $walkIns = [];
+        $walkInOf = function ($businessId) use (&$walkIns) {
+            if (! array_key_exists($businessId, $walkIns)) {
+                $c = $this->walkInCustomer($businessId);
+                $walkIns[$businessId] = $c ? ['id' => $c->id, 'name' => $c->name] : null;
+            }
 
-        $locations = $this->permittedLocations($request)->map(fn ($l) => [
+            return $walkIns[$businessId];
+        };
+
+        $permitted = $this->permittedLocations($request);
+        $locations = $permitted->map(fn ($l) => [
             'id' => $l->id,
             'name' => $l->name,
+            'business_id' => (int) $l->business_id,
+            'business_name' => $names[$l->business_id] ?? null,
+            'walk_in_customer' => $walkInOf($l->business_id),
             'address' => collect([$l->landmark, $l->city])->filter()->implode(', ') ?: null,
             'phone' => $l->mobile,
             'payment_methods' => collect($this->paymentMethods($l))
@@ -50,7 +64,8 @@ class PosAdminController extends Controller
 
         return response()->json(['success' => true, 'data' => [
             'locations' => $locations,
-            'walk_in_customer' => $walkIn ? ['id' => $walkIn->id, 'name' => $walkIn->name] : null,
+            // the user's own business first (older app versions read only this one)
+            'walk_in_customer' => $walkInOf($permitted->contains('business_id', $user->business_id) ? $user->business_id : optional($permitted->first())->business_id),
             'currency' => 'TZS',
         ]]);
     }
@@ -60,7 +75,7 @@ class PosAdminController extends Controller
     {
         $request->validate(['location_id' => 'required|integer']);
         $location = $this->location($request, $request->location_id);
-        $businessId = $request->user()->business_id;
+        $businessId = $location->business_id;
 
         $query = Variation::join('products as p', 'variations.product_id', '=', 'p.id')
             ->join('product_variations as pv', 'variations.product_variation_id', '=', 'pv.id')
@@ -104,7 +119,10 @@ class PosAdminController extends Controller
     /** Customers to pick from (name or phone). */
     public function customers(Request $request)
     {
-        $query = Contact::where('business_id', $request->user()->business_id)
+        $businesses = $request->filled('location_id')
+            ? [$this->location($request, $request->location_id)->business_id]
+            : MobileAdmin::scope($request);
+        $query = Contact::whereIn('business_id', $businesses)
             ->whereIn('type', ['customer', 'both'])
             ->where('contact_status', 'active');
         if ($request->filled('search')) {
@@ -120,10 +138,10 @@ class PosAdminController extends Controller
     /** Sales made in the app, newest first (own sales; everyone's with the dashboard permission). */
     public function index(Request $request)
     {
-        $query = Transaction::where('business_id', $request->user()->business_id)
+        $query = Transaction::whereIn('business_id', MobileAdmin::scope($request))
             ->where('type', 'sell')->where('status', 'final')->where('source', 'app_pos')
             ->with(['contact', 'location', 'sales_person', 'sell_lines.variations.product', 'payment_lines']);
-        if (! in_array('dashboard.view', \App\Http\Middleware\MobileAdmin::permissions($request->user()))) {
+        if (! in_array('dashboard.view', MobileAdmin::permissions($request->user()))) {
             $query->where('created_by', $request->user()->id);
         }
         if ($request->filled('location_id')) {
@@ -137,7 +155,7 @@ class PosAdminController extends Controller
 
     public function show(Request $request, $id)
     {
-        $sale = Transaction::where('business_id', $request->user()->business_id)->where('type', 'sell')
+        $sale = Transaction::whereIn('business_id', MobileAdmin::businessIds($request->user()))->where('type', 'sell')
             ->with(['contact', 'location', 'sales_person', 'sell_lines.variations.product', 'payment_lines'])->findOrFail($id);
 
         return response()->json(['success' => true, 'data' => $this->salePayload($sale)]);
@@ -176,8 +194,9 @@ class PosAdminController extends Controller
         }
 
         $user = $request->user();
-        $businessId = $user->business_id;
         $location = $this->location($request, $request->location_id);
+        // the sale belongs to the business that owns the branch (its stock, invoice numbers, customers)
+        $businessId = $location->business_id;
         $methods = $this->paymentMethods($location);
         if (! array_key_exists($request->payment_method, $methods)) {
             throw ValidationException::withMessages(['payment_method' => 'This payment method is not available at '.$location->name.'.']);
@@ -323,14 +342,16 @@ class PosAdminController extends Controller
     private function permittedLocations(Request $request)
     {
         $user = $request->user();
-        $query = BusinessLocation::where('business_id', $user->business_id)->where('is_active', 1)->orderBy('id');
+        $locations = BusinessLocation::whereIn('business_id', MobileAdmin::scope($request))->where('is_active', 1)
+            ->orderBy('business_id')->orderBy('id')->get();
         $permitted = $user->permitted_locations($user->business_id);
-        // app-role users usually have no portal branch permissions: they may sell from every branch
+        // app-role users usually have no portal branch permissions: they may sell from every branch.
+        // Portal branch permissions only cover the user's own business.
         if ($permitted !== 'all' && ! empty($permitted)) {
-            $query->whereIn('id', $permitted);
+            $locations = $locations->filter(fn ($l) => $l->business_id != $user->business_id || in_array($l->id, $permitted))->values();
         }
 
-        return $query->get();
+        return $locations;
     }
 
     private function location(Request $request, $id): BusinessLocation

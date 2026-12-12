@@ -81,6 +81,9 @@ class AdminAuthController extends Controller
             'role' => MobileAdmin::can($user, 'dashboard.view') ? 'admin' : 'mechanic',
             'role_name' => MobileAdmin::roleName($user),
             'permissions' => MobileAdmin::permissions($user) ?? [],
+            // businesses the user may work with; the app shows a picker when there is more than one
+            'businesses' => MobileAdmin::businesses($user),
+            'all_businesses' => MobileAdmin::isPortalAdmin($user),
         ];
     }
 }

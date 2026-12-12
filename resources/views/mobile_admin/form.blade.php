@@ -69,6 +69,28 @@
                         @endforeach
                     </div>
                 </div>
+                @php($ownBusiness = (int) ($user->business_id ?: session('user.business_id')))
+                @php($savedExtra = is_array($user->app_business_ids) ? $user->app_business_ids : (json_decode((string) $user->app_business_ids, true) ?: []))
+                @php($ticked = array_map('intval', old('app_business_ids', $savedExtra)))
+                <div class="col-md-12 form-group">
+                    <label>Businesses in the app <small class="text-muted">(what they see and where they can sell: car service records, POS branches, figures)</small></label>
+                    @if($user->exists && $user->hasRole('Admin#'.$user->business_id))
+                        <p class="text-muted" style="margin:0 0 6px">This is a portal admin: they see every business and choose which one in the app.</p>
+                    @endif
+                    <div>
+                        @foreach($businesses as $business)
+                            @php($own = (int) $business->id === $ownBusiness)
+                            <label style="font-weight: normal; margin-right: 18px;">
+                                @if($own)
+                                    <input type="checkbox" checked disabled> <strong>{{ $business->name }}</strong> <small class="text-muted">(their business)</small>
+                                @else
+                                    <input type="checkbox" name="app_business_ids[]" value="{{ $business->id }}" {{ in_array((int) $business->id, $ticked, true) ? 'checked' : '' }}>
+                                    {{ $business->name }}
+                                @endif
+                            </label>
+                        @endforeach
+                    </div>
+                </div>
                 <div class="col-md-6 form-group">
                     <label>Status</label>
                     <select name="status" class="form-control">

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\Admin;
 
+use App\Http\Middleware\MobileAdmin;
 use App\Http\Controllers\Controller;
 use App\Models\Booking;
 use App\Models\Car;
@@ -40,7 +41,7 @@ class DashboardController extends Controller
         $arrivalMinutes = $jobs()->whereNotNull('arrived_at')->whereNotNull('accepted_at')
             ->selectRaw('AVG(TIMESTAMPDIFF(MINUTE, accepted_at, arrived_at)) as m')->value('m');
 
-        $records = fn () => $inRange(CarMaintenance::where('business_id', $user->business_id)->where('created_by', $user->id), 'service_date');
+        $records = fn () => $inRange(CarMaintenance::whereIn('business_id', MobileAdmin::scope($request))->where('created_by', $user->id), 'service_date');
 
         return response()->json([
             'success' => true,
@@ -76,7 +77,7 @@ class DashboardController extends Controller
             'date_to' => 'nullable|date',
         ]);
 
-        $businessId = $request->user()->business_id;
+        $businesses = MobileAdmin::scope($request); // car maintenance figures: the businesses shown in the app
         $monthStart = now()->startOfMonth();
         $completed = ['completed', 'satisfied', 'not_satisfied'];
 
@@ -100,7 +101,7 @@ class DashboardController extends Controller
         $bookingCounts = $countByStatus(Booking::class);
         $roadsideCounts = $countByStatus(ServiceRequest::class);
 
-        $maintenance = fn () => $inRange(CarMaintenance::where('business_id', $businessId), 'service_date');
+        $maintenance = fn () => $inRange(CarMaintenance::whereIn('business_id', $businesses), 'service_date');
 
         return response()->json([
             'success' => true,
@@ -132,10 +133,10 @@ class DashboardController extends Controller
                 ],
                 'car_maintenance' => [
                     'records' => $maintenance()->count(),
-                    'vehicles' => Car::where('business_id', $businessId)->count(),
-                    'this_month' => CarMaintenance::where('business_id', $businessId)
+                    'vehicles' => Car::whereIn('business_id', $businesses)->count(),
+                    'this_month' => CarMaintenance::whereIn('business_id', $businesses)
                         ->where('service_date', '>=', $monthStart)->count(),
-                    'cost_this_month' => (float) CarMaintenance::where('business_id', $businessId)
+                    'cost_this_month' => (float) CarMaintenance::whereIn('business_id', $businesses)
                         ->where('service_date', '>=', $monthStart)->sum('cost'),
                     'cost' => (float) $maintenance()->sum('cost'),
                 ],

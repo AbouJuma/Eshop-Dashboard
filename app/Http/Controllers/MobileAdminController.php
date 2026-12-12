@@ -29,14 +29,16 @@ class MobileAdminController extends Controller
             ->orderBy('first_name')
             ->get();
 
-        return view('mobile_admin.index', compact('users', 'appRoles', 'businessId'));
+        $businessNames = \App\Business::pluck('name', 'id');
+
+        return view('mobile_admin.index', compact('users', 'appRoles', 'businessId', 'businessNames'));
     }
 
     public function create()
     {
         $this->authorizeAccess('user.create');
 
-        return view('mobile_admin.form', ['user' => new User(), 'roles' => $this->roles()]);
+        return view('mobile_admin.form', ['user' => new User(), 'roles' => $this->roles(), 'businesses' => $this->businesses()]);
     }
 
     public function store(Request $request)
@@ -59,7 +61,7 @@ class MobileAdminController extends Controller
     {
         $this->authorizeAccess('user.update');
 
-        return view('mobile_admin.form', ['user' => $this->findUser($id), 'roles' => $this->roles()]);
+        return view('mobile_admin.form', ['user' => $this->findUser($id), 'roles' => $this->roles(), 'businesses' => $this->businesses()]);
     }
 
     public function update(Request $request, $id)
@@ -131,6 +133,9 @@ class MobileAdminController extends Controller
             'password' => [$user ? 'nullable' : 'required', 'string', 'min:8', 'confirmed'],
             'status' => 'required|in:active,inactive',
             'app_role_id' => ['required', 'integer', Rule::exists('app_roles', 'id')->where('business_id', $this->businessId())],
+            // other businesses this account may work with in the app (its own business always counts)
+            'app_business_ids' => 'nullable|array',
+            'app_business_ids.*' => 'integer|exists:business,id',
         ], ['username.regex' => 'Username may only contain letters, numbers, dots, dashes and underscores.']);
     }
 
@@ -147,11 +152,19 @@ class MobileAdminController extends Controller
         $user->language = $user->language ?: 'en';
         $user->allow_login = 1;
         $user->status = $data['status'];
+        $extra = array_values(array_unique(array_diff(array_map('intval', $data['app_business_ids'] ?? []), [(int) $businessId])));
+        sort($extra);
+        $user->app_business_ids = $extra ? json_encode($extra) : null;
     }
 
     private function findUser($id): User
     {
         return User::where('business_id', $this->businessId())->findOrFail($id);
+    }
+
+    private function businesses()
+    {
+        return \App\Business::orderBy('id')->get(['id', 'name']);
     }
 
     private function roles()
