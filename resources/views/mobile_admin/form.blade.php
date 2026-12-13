@@ -92,6 +92,18 @@
                     </div>
                 </div>
                 <div class="col-md-6 form-group">
+                    <label>Max discount % in POS <small class="text-muted">(with the role permission "Give discounts in POS"; empty = no limit)</small></label>
+                    @if($user->exists && $user->hasRole('Admin#'.$user->business_id))
+                        <p class="text-muted" style="margin:0 0 6px">This is a portal admin: no discount limit in the app.</p>
+                    @endif
+                    <div class="input-group">
+                        <input type="number" name="max_sales_discount_percent" class="form-control" min="0" max="100" step="0.01" placeholder="No limit"
+                               value="{{ old('max_sales_discount_percent', $user->max_sales_discount_percent !== null ? 0 + $user->max_sales_discount_percent : '') }}">
+                        <span class="input-group-addon">%</span>
+                    </div>
+                    <small class="text-muted">The same limit as on the portal user's "Max sales discount percent". Product discounts from Settings → Discounts apply for everyone.</small>
+                </div>
+                <div class="col-md-6 form-group">
                     <label>Status</label>
                     <select name="status" class="form-control">
                         <option value="active" {{ old('status', $user->status ?? 'active') === 'active' ? 'selected' : '' }}>Active</option>

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Admin;
 use App\Business;
 use App\BusinessLocation;
 use App\Contact;
+use App\Discount;
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\MobileAdmin;
 use App\Transaction;
@@ -67,6 +68,8 @@ class PosAdminController extends Controller
             // the user's own business first (older app versions read only this one)
             'walk_in_customer' => $walkInOf($permitted->contains('business_id', $user->business_id) ? $user->business_id : optional($permitted->first())->business_id),
             'currency' => 'TZS',
+            // discounts the user may type in (role permission pos.discount, users.max_sales_discount_percent)
+            'discount' => $this->discountRights($user),
         ]]);
     }
 
@@ -97,8 +100,9 @@ class PosAdminController extends Controller
         $rows = $query->orderBy('p.name')->orderBy('variations.id')->get([
             'variations.id as variation_id', 'p.id as product_id', 'p.name as product_name', 'p.type', 'variations.name as variation_name',
             'pv.name as variation_group', 'variations.sub_sku as sku', 'p.enable_stock', 'vld.qty_available', 'c.id as category_id',
-            'c.name as category', 'u.short_name as unit', 'p.image', 'variations.sell_price_inc_tax',
+            'c.name as category', 'u.short_name as unit', 'p.image', 'variations.sell_price_inc_tax', 'variations.default_sell_price', 'p.brand_id',
         ]);
+        $discounts = $this->productDiscounts($location, now(), $rows);
 
         $data = $rows->map(fn ($r) => [
             'variation_id' => $r->variation_id,
@@ -109,6 +113,14 @@ class PosAdminController extends Controller
             'category' => $r->category,
             'unit' => $r->unit,
             'price' => round((float) $r->sell_price_inc_tax, 2),
+            // Settings → Discounts: the price after it, and when it ends (the app falls back to the price after that, also offline)
+            'discount' => ($d = $discounts[$r->variation_id] ?? null) ? [
+                'name' => $d->name,
+                'type' => $d->discount_type === 'percentage' ? 'percentage' : 'fixed',
+                'amount' => round((float) $d->discount_amount, 2),
+                'ends_at' => $d->ends_at ? $d->ends_at->toIso8601String() : null,
+                'price' => round($this->discounted((float) $r->default_sell_price, (float) $r->sell_price_inc_tax, $d)[1], 2),
+            ] : null,
             'stock' => $r->enable_stock ? round((float) $r->qty_available, 2) : null,
             'image_url' => $r->image ? asset('uploads/img/'.rawurlencode($r->image)) : null,
         ]);
@@ -213,6 +225,13 @@ class PosAdminController extends Controller
         $posSettings = empty($business->pos_settings) ? [] : (is_array($business->pos_settings) ? $business->pos_settings : json_decode($business->pos_settings, true));
         $overselling = ! empty($posSettings['allow_overselling']);
 
+        // product discounts (Settings → Discounts) as they were when the sale was made, also for sales sent later
+        $discounts = $this->productDiscounts($location, $soldAt, $variations->map(fn ($v) => (object) [
+            'variation_id' => $v->id,
+            'brand_id' => optional($v->product)->brand_id,
+            'category_id' => optional($v->product)->category_id,
+        ])->values());
+
         $products = [];
         $subtotal = 0;
         foreach ($quantities as $variationId => $qty) {
@@ -228,25 +247,37 @@ class PosAdminController extends Controller
                     throw ValidationException::withMessages(['items' => $product->name.': only '.(0 + round($available, 2)).' left at '.$location->name.'.']);
                 }
             }
-            $priceIncTax = (float) $v->sell_price_inc_tax;
             $priceExTax = (float) $v->default_sell_price;
+            $d = $discounts[$v->id] ?? null;
+            [$netExTax, $netIncTax] = $this->discounted($priceExTax, (float) $v->sell_price_inc_tax, $d);
             $products[] = [
                 'product_id' => $product->id,
                 'variation_id' => $v->id,
                 'quantity' => $qty,
-                'unit_price' => $priceExTax,
-                'unit_price_inc_tax' => $priceIncTax,
-                'item_tax' => max($priceIncTax - $priceExTax, 0),
+                'unit_price' => $priceExTax, // before the line discount, like the portal
+                'unit_price_inc_tax' => $netIncTax,
+                'item_tax' => max($netIncTax - $netExTax, 0),
                 'tax_id' => $product->tax,
                 'enable_stock' => $product->enable_stock,
                 'product_type' => $product->type,
-                'line_discount_type' => 'fixed',
-                'line_discount_amount' => 0,
+                'line_discount_type' => $d ? ($d->discount_type === 'percentage' ? 'percentage' : 'fixed') : 'fixed',
+                'line_discount_amount' => $d ? ($d->discount_type === 'percentage' ? (float) $d->discount_amount : $priceExTax - $netExTax) : 0,
             ];
-            $subtotal += $priceIncTax * $qty;
+            $subtotal += $netIncTax * $qty;
         }
 
+        // a discount typed in the app: needs the role permission and stays within the user's max %
         $discount = min((float) $request->input('discount', 0), $subtotal);
+        if ($discount > 0) {
+            $rights = $this->discountRights($user);
+            if (! $rights['allowed']) {
+                throw ValidationException::withMessages(['discount' => 'Your role does not allow discounts. Remove the discount or ask an admin.']);
+            }
+            if ($rights['max_percent'] !== null && $subtotal > 0 && $discount / $subtotal * 100 > $rights['max_percent'] + 0.01) {
+                throw ValidationException::withMessages(['discount' => 'The most discount you may give is '.(0 + $rights['max_percent']).'% ('
+                    .number_format(floor($subtotal * $rights['max_percent'] / 100)).' TZS on this sale).']);
+            }
+        }
         $total = round($subtotal - $discount, 2);
         $paid = (float) $request->amount_paid;
         $change = max(round($paid - $total, 2), 0);
@@ -375,6 +406,92 @@ class PosAdminController extends Controller
         return array_filter($methods, fn ($label, $key) => ! str_starts_with($key, 'custom_pay_') || $label !== __('lang_v1.custom_payment', ['number' => substr($key, -1)]), ARRAY_FILTER_USE_BOTH);
     }
 
+    /**
+     * May the user type a discount, and how much: portal admins anything; others need the app
+     * permission pos.discount and stay within users.max_sales_discount_percent (empty = no limit, as on the portal).
+     */
+    private function discountRights($user): array
+    {
+        if (MobileAdmin::isPortalAdmin($user)) {
+            return ['allowed' => true, 'max_percent' => null];
+        }
+        $allowed = MobileAdmin::can($user, 'pos.discount');
+        $max = $user->max_sales_discount_percent;
+
+        return ['allowed' => $allowed, 'max_percent' => $allowed && $max !== null && $max !== '' ? round((float) $max, 2) : null];
+    }
+
+    /**
+     * The product discount (Settings → Discounts) for each row, keyed by variation id: same choice as the
+     * portal POS (ProductUtil::getProductDiscount, no selling price group), all rows in one query.
+     * Rows: variation_id, brand_id, category_id.
+     */
+    private function productDiscounts(BusinessLocation $location, $at, $rows): array
+    {
+        $at = \Carbon\Carbon::parse($at)->toDateTimeString();
+        $all = Discount::where('business_id', $location->business_id)->where('location_id', $location->id)
+            ->where('is_active', 1)->where('starts_at', '<=', $at)->where('ends_at', '>=', $at)->whereNull('spg')
+            ->orderByDesc('priority')->orderByDesc('created_at')->get();
+        if ($all->isEmpty()) {
+            return [];
+        }
+        $byVariation = DB::table('discount_variations')->whereIn('discount_id', $all->pluck('id'))->get()
+            ->groupBy('discount_id')->map(fn ($g) => $g->pluck('variation_id')->map(fn ($id) => (int) $id)->all());
+
+        $out = [];
+        foreach ($rows as $r) {
+            $brand = $r->brand_id ? (int) $r->brand_id : null;
+            $category = $r->category_id ? (int) $r->category_id : null;
+            foreach ($all as $d) {
+                $db = $d->brand_id ? (int) $d->brand_id : null;
+                $dc = $d->category_id ? (int) $d->category_id : null;
+                $matches =
+                    // brand and category both match (whichever the product has)
+                    (($brand || $category) && (! $brand || $db === $brand) && (! $category || $dc === $category))
+                    // for a brand, or for a category
+                    || ($brand && $db === $brand && $dc === null)
+                    || ($category && $dc === $category && $db === null)
+                    // chosen products
+                    || in_array((int) $r->variation_id, $byVariation[$d->id] ?? [], true);
+                if ($matches) {
+                    $out[$r->variation_id] = $d;
+                    break;
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    /** [price without tax, price with tax] after a product discount (fixed = off the price without tax, like the portal). */
+    private function discounted(float $exTax, float $incTax, ?Discount $d): array
+    {
+        if (! $d || (float) $d->discount_amount <= 0) {
+            return [$exTax, $incTax];
+        }
+        if ($d->discount_type === 'percentage') {
+            $f = max(0, 100 - min((float) $d->discount_amount, 100)) / 100;
+
+            return [$exTax * $f, $incTax * $f];
+        }
+        $net = max($exTax - (float) $d->discount_amount, 0);
+
+        return [$net, $exTax > 0 ? $net * $incTax / $exTax : max($incTax - (float) $d->discount_amount, 0)];
+    }
+
+    /** A sell line's price with tax before its line discount, or null without one. */
+    private function regularPrice($l): ?float
+    {
+        if (empty($l->line_discount_amount) || (float) $l->line_discount_amount <= 0) {
+            return null;
+        }
+        $before = (float) $l->unit_price_before_discount;
+        $net = (float) $l->unit_price;
+        $regular = $net > 0 ? $before * (float) $l->unit_price_inc_tax / $net : $before;
+
+        return round($regular, 2) > round((float) $l->unit_price_inc_tax, 2) ? round($regular, 2) : null;
+    }
+
     private function walkInCustomer($businessId): ?Contact
     {
         return Contact::where('business_id', $businessId)->where('is_default', 1)->first();
@@ -441,6 +558,8 @@ class PosAdminController extends Controller
                 'quantity' => (float) $l->quantity,
                 'unit_price' => round((float) $l->unit_price_inc_tax, 2),
                 'total' => round((float) $l->unit_price_inc_tax * (float) $l->quantity, 2),
+                // price before a product discount (null when there was none)
+                'regular_price' => $this->regularPrice($l),
             ])->values(),
             'subtotal' => round((float) $t->total_before_tax, 2),
             'discount' => round((float) $t->discount_amount, 2),

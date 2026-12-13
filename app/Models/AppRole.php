@@ -30,6 +30,7 @@ class AppRole extends Model
         'roadside.manage' => ['Roadside', 'Supervise roadside jobs', 'Decline requests and update or cancel jobs assigned to someone else.'],
         'billboard.manage' => ['Billboard', 'Manage billboard', 'Post, reorder, hide and delete the slides on the customer app home screen.'],
         'pos.sell' => ['Point of sale', 'Sell in POS', 'Sell products from a chosen branch in the app (stock, payment, receipt). Sales show on the portal like POS sales.'],
+        'pos.discount' => ['Point of sale', 'Give discounts in POS', 'Type a discount on a sale in the app, up to the account\'s "Max discount %" (no limit when empty; portal admins never limited). Product discounts from Settings → Discounts apply for everyone.'],
     ];
 
     /** Roles created for every business that uses the app panel. */
@@ -39,7 +40,7 @@ class AppRole extends Model
             'permissions' => [
                 'dashboard.view', 'orders.view', 'orders.manage', 'bookings.view', 'bookings.manage',
                 'maintenance.view', 'maintenance.manage', 'roadside.accept', 'roadside.view_all',
-                'roadside.manage', 'billboard.manage', 'pos.sell',
+                'roadside.manage', 'billboard.manage', 'pos.sell', 'pos.discount',
             ],
         ],
         'Mechanic' => [

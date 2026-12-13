@@ -136,6 +136,8 @@ class MobileAdminController extends Controller
             // other businesses this account may work with in the app (its own business always counts)
             'app_business_ids' => 'nullable|array',
             'app_business_ids.*' => 'integer|exists:business,id',
+            // most discount they may type in the app POS (needs the role permission "Give discounts in POS"); empty = no limit
+            'max_sales_discount_percent' => 'nullable|numeric|min:0|max:100',
         ], ['username.regex' => 'Username may only contain letters, numbers, dots, dashes and underscores.']);
     }
 
@@ -152,6 +154,7 @@ class MobileAdminController extends Controller
         $user->language = $user->language ?: 'en';
         $user->allow_login = 1;
         $user->status = $data['status'];
+        $user->max_sales_discount_percent = isset($data['max_sales_discount_percent']) && $data['max_sales_discount_percent'] !== '' ? $data['max_sales_discount_percent'] : null;
         $extra = array_values(array_unique(array_diff(array_map('intval', $data['app_business_ids'] ?? []), [(int) $businessId])));
         sort($extra);
         $user->app_business_ids = $extra ? json_encode($extra) : null;
