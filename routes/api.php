@@ -81,6 +81,18 @@ Route::get('ping', function () {
     return response()->json(['ok' => true, 'time' => now()->toIso8601String()]);
 });
 
+// for the uptime monitor (every 5 minutes): "ok" only when Laravel AND the database answer.
+// One tiny query, no session; 503 tells the monitor something is wrong even when the site still loads.
+Route::get('health', function () {
+    try {
+        \Illuminate\Support\Facades\DB::select('select 1');
+
+        return response()->json(['ok' => true, 'db' => 'up'])->header('Cache-Control', 'no-store');
+    } catch (\Throwable $e) {
+        return response()->json(['ok' => false, 'db' => 'down'], 503)->header('Cache-Control', 'no-store');
+    }
+})->middleware('throttle:30,1');
+
 // company details printed on invoices / receipts the app makes on the phone (also offline)
 Route::get('business-info', function () {
     $business = \App\Business::orderBy('id')->first();
