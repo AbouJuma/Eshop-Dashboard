@@ -17,7 +17,7 @@ class AppVideo extends Model
     public const PURPOSES = [
         'fgs_location' => [
             'Google Play: Foreground service (location)',
-            'A mechanic taps "Start trip to customer" on an accepted roadside-assistance job. From that moment the app shares the mechanic\'s live location so the stranded customer can see on the map where help is and when it will arrive. This must continue while the screen is locked or the mechanic uses another app (e.g. a phone call), so it runs as a location foreground service with a visible "Sharing your location" notification. Sharing stops automatically when the mechanic marks the job Arrived, or if it is cancelled. Location is only sent to our server for this active job and is not used for any other purpose.',
+            'A driver whose car broke down asks for roadside help in the app. When a mechanic taps "Accept job", the mechanic\'s app starts sharing its live location so the stranded customer can see on the map where help is and when it will arrive, while the mechanic drives there ("Start trip to customer"). This must continue while the screen is locked or the mechanic uses another app (e.g. a phone call or navigation), so it runs as a location foreground service with a visible "Sharing your location" notification. Sharing stops automatically when the mechanic taps "I\'ve arrived", or if the job is cancelled. Location is only sent to our server for this active job and is not used for any other purpose.',
         ],
         'full_screen_intent' => [
             'Google Play: Full-screen intent',
