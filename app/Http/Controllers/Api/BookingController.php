@@ -34,7 +34,12 @@ class BookingController extends BaseController
     {
         $api_key = config('services.beem.api_key');
         $secret_key = config('services.beem.secret_key');
-        
+        if (! $api_key || ! $secret_key) {
+            Log::error('Booking SMS not sent: BEEM_API_KEY / BEEM_SECRET_KEY missing in .env (add them, then php artisan config:clear)');
+
+            return false;
+        }
+
         // Define recipients (same as OrderController)
         $recipients = [
             array('recipient_id' => '1', 'dest_addr' => '255787011402'),
@@ -61,6 +66,8 @@ class BookingController extends BaseController
         curl_setopt_array($ch, array(
             CURLOPT_POST => true,
             CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CONNECTTIMEOUT => 15,
+            CURLOPT_TIMEOUT => 30,
             CURLOPT_HTTPHEADER => array(
                 'Authorization:Basic ' . base64_encode("$api_key:$secret_key"),
                 'Content-Type: application/json'
@@ -76,11 +83,18 @@ class BookingController extends BaseController
             return false;
         }
         
+        $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
         curl_close($ch);
-        
-        // Log response for debugging
-        Log::info('SMS response: ' . $response);
-        
+
+        // Beem answers 200 + successful:true when it accepted the messages; anything else is a failure
+        $json = json_decode((string) $response, true);
+        if ($code < 200 || $code >= 300 || ! ($json['successful'] ?? false)) {
+            Log::error("Booking SMS failed (HTTP {$code}): ".substr((string) $response, 0, 300));
+
+            return false;
+        }
+        Log::info('Booking SMS sent: ' . $response);
+
         return true;
     }
 

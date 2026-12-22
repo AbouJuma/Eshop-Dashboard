@@ -87,7 +87,10 @@ Route::get('health', function () {
     try {
         \Illuminate\Support\Facades\DB::select('select 1');
 
-        return response()->json(['ok' => true, 'db' => 'up'])->header('Cache-Control', 'no-store');
+        // sms: whether the Beem keys are loaded (never the keys themselves)
+        $sms = config('services.beem.api_key') && config('services.beem.secret_key') ? 'configured' : 'missing';
+
+        return response()->json(['ok' => true, 'db' => 'up', 'sms' => $sms])->header('Cache-Control', 'no-store');
     } catch (\Throwable $e) {
         return response()->json(['ok' => false, 'db' => 'down'], 503)->header('Cache-Control', 'no-store');
     }
