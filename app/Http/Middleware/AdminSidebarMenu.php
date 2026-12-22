@@ -740,6 +740,11 @@ class AdminSidebarMenu
                                 __('business.business_locations'),
                                 ['icon' => 'fa fas fa-map-marker', 'active' => request()->segment(1) == 'business-location']
                             );
+                            $sub->url(
+                                route('app-videos.index'),
+                                'App Store Videos',
+                                ['icon' => 'fa fas fa-film', 'active' => request()->segment(1) == 'app-videos']
+                            );
                         }
                         if (auth()->user()->can('invoice_settings.access')) {
                             $sub->url(

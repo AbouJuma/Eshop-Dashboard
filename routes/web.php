@@ -249,6 +249,9 @@ Route::middleware(['setData', 'auth', 'SetSessionData', 'language', 'timezone', 
     // Accounts for the mobile app admin panel
     Route::post('mobile-admins/{id}/revoke', [\App\Http\Controllers\MobileAdminController::class, 'revoke'])->name('mobile-admins.revoke');
     Route::resource('mobile-admins', \App\Http\Controllers\MobileAdminController::class)->except(['show'])->parameters(['mobile-admins' => 'id']);
+    // Settings > App Store Videos (videos and texts for Google Play / App Store declarations)
+    Route::post('app-videos/chunk', [\App\Http\Controllers\AppVideoController::class, 'chunk'])->name('app-videos.chunk');
+    Route::resource('app-videos', \App\Http\Controllers\AppVideoController::class)->except(['show'])->parameters(['app-videos' => 'id']);
     Route::resource('app-roles', \App\Http\Controllers\AppRoleController::class)->except(['show'])->parameters(['app-roles' => 'id']);
 
     Route::get('/car-maintenance/export-pdf', [\App\Http\Controllers\CarMaintenanceController::class, 'exportPdf'])->name('car-maintenance.export-pdf');
@@ -593,6 +596,9 @@ Route::prefix('admin')->name('admin.')->group(function() {
     Route::get('/account-deletion-requests', [AccountDeletionRequestController::class, 'adminIndex'])->name('account.deletion.requests');
     Route::get('/account-deletion-requests/{id}', [AccountDeletionRequestController::class, 'adminProcess'])->name('account.deletion.admin.process');
 });
+
+// Public watch page for App Store Videos (no login): anyone with the link can watch
+Route::get('/videos/{code}', [\App\Http\Controllers\AppVideoController::class, 'watch'])->middleware('throttle:120,1')->name('videos.watch');
 
 // Public Unauthenticated App Download Landing Page & QR Code Routes
 Route::get('/app-download', [AppDownloadController::class, 'index'])->name('app.download');

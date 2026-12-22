@@ -29,3 +29,5 @@
 firebase-credentials.json
 # photos / videos attached to jobs and service records (user content)
 public/uploads/attachments/
+# videos kept for app store reviews (uploaded in the portal, Settings > App Store Videos)
+public/uploads/app_videos/
